@@ -1,0 +1,109 @@
+/* KFC-inspired bold red & white splash */
+.splash-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #c8102e 0%, #b10c24 100%);
+  z-index: 9999;
+  overflow: hidden;
+}
+
+/* subtle diagonal stripes for texture */
+.splash-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.02) 0 2px, transparent 2px 12px);
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+/* fade/zoom exit */
+.splash-overlay, .splash-content { transition: opacity 360ms cubic-bezier(.2,.9,.3,1), transform 360ms cubic-bezier(.2,.9,.3,1); }
+.splash-overlay.exiting { opacity: 0; }
+.splash-content.exiting { transform: scale(0.96); opacity: 0; }
+
+.splash-content {
+  z-index: 2;
+  text-align: center;
+  color: #fff;
+  padding: 28px;
+}
+
+/* Circular logo container to remove white corners and create a round logo */
+.splash-logo {
+  margin: 0 auto 12px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: transparent; /* ensure no white behind */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+}
+
+.splash-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* fill the circular area */
+  display: block;
+  background: transparent;
+  border-radius: 0;
+  filter: none;
+}
+
+.splash-title {
+  font-weight: 900;
+  font-size: 42px;
+  margin: 10px 0 0 0;
+  color: #fff;
+  letter-spacing: 1px;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.splash-sub { display: none; }
+
+/* thin bar loader that slides in */
+.splash-loader { margin-top: 18px; height: 6px; display:flex; align-items:center; justify-content:center; }
+.loader-bar {
+  width: 120px;
+  height: 6px;
+  background: rgba(255,255,255,0.12);
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+}
+.loader-bar::after {
+  content: '';
+  position: absolute;
+  left: -40%;
+  top: 0;
+  height: 100%;
+  width: 40%;
+  background: linear-gradient(90deg, rgba(255,255,255,0.25), rgba(255,255,255,0.9), rgba(255,255,255,0.25));
+  animation: loaderSlide 1200ms cubic-bezier(.2,.9,.3,1) infinite;
+}
+
+@keyframes loaderSlide { to { left: 100%; } }
+
+.splash-skip {
+  margin-top: 20px;
+  background: transparent;
+  border: none;
+  color: rgba(255,255,255,0.95);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+@media (max-width: 520px) {
+  .splash-logo { width: 140px; height: 140px; }
+  .splash-svg { width: 100%; height: 100%; }
+  .splash-title { font-size: 32px; }
+}
+

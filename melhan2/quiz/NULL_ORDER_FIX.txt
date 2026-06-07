@@ -1,0 +1,11 @@
+// Temporary fix file - instructions for manual edit
+// Location: src/App.js, line 1913-1914
+
+// FIND THIS:
+{filteredOrders.map(order => {
+  const statusInfo = getStatusInfo(order.order_status);
+
+// REPLACE WITH THIS:
+{filteredOrders.map(order => {
+  if (!order) return null;
+  const statusInfo = getStatusInfo(order.order_status);

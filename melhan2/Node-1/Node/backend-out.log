@@ -1,0 +1,6 @@
+[dotenv@17.2.3] injecting env (0) from .env -- tip: ⚙️  specify custom .env file path with { path: '/custom/path/.env' }
+🚀 Server running on port 5000
+📁 API Base URL: http://localhost:5000/api
+🔐 Demo Admin: nadeemqureishi345@gmail.com / Limra@beef
+🚚 Demo Delivery: delivery@gmail.com / delivery@nadeem
+✅ MySQL Connected

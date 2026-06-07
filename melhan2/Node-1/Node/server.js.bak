@@ -1,0 +1,828 @@
+const express = require('express');
+const cors = require('cors');
+const bodyParser = require('body-parser');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const http = require('http');
+const { Server } = require('socket.io');
+require('dotenv').config();
+
+// Supabase Client
+const supabase = require('./src/lib/supabaseClient');
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+// Security middleware
+app.use(helmet());
+app.use(cors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    credentials: true
+}));
+app.use(bodyParser.json());
+app.use(express.static('public'));
+
+// Rate limiting
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100
+});
+app.use('/api/', limiter);
+
+// ==================== SOCKET.IO SETUP ====================
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: {
+        origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+        methods: ['GET', 'POST'],
+        credentials: true
+    }
+});
+
+io.on('connection', (socket) => {
+    console.log('User connected:', socket.id);
+
+    socket.on('join_order', (orderId) => {
+        socket.join(`order_${orderId}`);
+        console.log(`User ${socket.id} joined order_${orderId}`);
+    });
+
+    socket.on('update_location', (data) => {
+        const { orderId } = data;
+        io.to(`order_${orderId}`).emit('delivery_location', data, orderId);
+        console.log(`Location update for order ${orderId}`);
+    });
+
+    socket.on('delivery_status_change', (data) => {
+        const { orderId, status } = data;
+        io.to(`order_${orderId}`).emit('status_update', data);
+        console.log(`Status update for order ${orderId}: ${status}`);
+    });
+
+    socket.on('disconnect', () => {
+        console.log('User disconnected:', socket.id);
+    });
+});
+
+// ==================== AUTH MIDDLEWARE ====================
+const authenticateToken = async (req, res, next) => {
+    try {
+        const authHeader = req.headers['authorization'];
+        const token = authHeader && authHeader.split(' ')[1];
+
+        if (!token) {
+            return res.status(401).json({ error: 'Access token required' });
+        }
+
+        // Verify token with Supabase
+        const { data: { user }, error } = await supabase.auth.getUser(token);
+
+        if (error || !user) {
+            console.error('Supabase Auth verification failed:', error?.message);
+            return res.status(403).json({ error: 'Invalid or expired token' });
+        }
+
+        // Fetch role from profiles table
+        const { data: profile, error: profileError } = await supabase
+            .from('profiles')
+            .select('role, name, phone')
+            .eq('id', user.id)
+            .single();
+
+        const role = profile?.role || 'customer';
+
+        req.user = {
+            id: user.id,
+            email: user.email,
+            name: profile?.name || user.user_metadata?.name || 'User',
+            phone: profile?.phone || user.user_metadata?.phone || '',
+            role: role
+        };
+
+        next();
+    } catch (err) {
+        console.error('Auth middleware error:', err.message);
+        return res.status(500).json({ error: 'Internal server error during auth' });
+    }
+};
+
+const isAdmin = (req, res, next) => {
+    if (req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Admin access required' });
+    }
+    next();
+};
+
+const isDeliveryBoy = (req, res, next) => {
+    if (req.user.role !== 'delivery_boy') {
+        return res.status(403).json({ error: 'Delivery boy access required' });
+    }
+    next();
+};
+
+// ==================== AUTH ENDPOINTS ====================
+app.post('/api/register', async (req, res) => {
+    try {
+        const { email, password, name, phone } = req.body;
+
+        if (!email || !password || !name) {
+            return res.status(400).json({ error: 'Email, password and name are required' });
+        }
+        if (password.length < 6) {
+            return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+        }
+
+        const { data: authData, error: authError } = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+                data: { name, phone: phone || '' }
+            }
+        });
+
+        if (authError) return res.status(400).json({ error: authError.message });
+        if (!authData.user) return res.status(400).json({ error: 'Registration failed' });
+
+        const token = authData.session?.access_token || '';
+        const refreshToken = authData.session?.refresh_token || '';
+
+        res.status(201).json({
+            token,
+            refresh_token: refreshToken,
+            user: {
+                id: authData.user.id,
+                email: authData.user.email,
+                name,
+                phone,
+                role: 'customer',
+                created_at: new Date().toISOString()
+            },
+            message: !token ? 'Registration successful! Please check email for confirmation.' : undefined
+        });
+
+    } catch (err) {
+        console.error('Registration error:', err.message);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+app.post('/api/login', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+        if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
+
+        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+            email,
+            password
+        });
+
+        if (authError) return res.status(401).json({ error: 'Invalid email or password' });
+
+        const user = authData.user;
+        const session = authData.session;
+
+        // Fetch profile for role
+        const { data: profile } = await supabase
+            .from('profiles')
+            .select('role, name, phone')
+            .eq('id', user.id)
+            .single();
+
+        const role = profile?.role || 'customer';
+
+        res.json({
+            token: session.access_token,
+            refresh_token: session.refresh_token,
+            user: {
+                id: user.id,
+                email: user.email,
+                name: profile?.name || user.user_metadata?.name || 'User',
+                phone: profile?.phone || user.user_metadata?.phone || '',
+                role: role,
+                created_at: user.created_at
+            }
+        });
+
+    } catch (err) {
+        console.error('Login error:', err.message);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// OTP Endpoints
+app.post('/api/auth/otp/send', async (req, res) => {
+    try {
+        const { phone } = req.body;
+        if (!phone) return res.status(400).json({ error: 'Phone number required' });
+
+        const { error } = await supabase.auth.signInWithOtp({ phone });
+        if (error) return res.status(400).json({ error: error.message });
+
+        res.json({ message: 'OTP sent successfully' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/auth/otp/verify', async (req, res) => {
+    try {
+        const { phone, token } = req.body;
+        if (!phone || !token) return res.status(400).json({ error: 'Phone and OTP required' });
+
+        const { data, error } = await supabase.auth.verifyOtp({ phone, token, type: 'sms' });
+        if (error) return res.status(400).json({ error: error.message });
+
+        const user = data.user;
+        const { data: profile } = await supabase
+            .from('profiles')
+            .select('role, name, phone')
+            .eq('id', user.id)
+            .single();
+
+        res.json({
+            token: data.session.access_token,
+            user: {
+                id: user.id,
+                email: user.email,
+                role: profile?.role || 'customer'
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Health check
+app.get('/api/supabase/health', async (req, res) => {
+    if (supabase) return res.status(200).json({ status: 'captured', message: 'Supabase client is ready' });
+    return res.status(500).json({ error: 'Supabase client not initialized' });
+});
+
+// ==================== PRODUCT ENDPOINTS ====================
+app.get('/api/products', async (req, res) => {
+    try {
+        // Authenticate manually to check admin status for showing hidden products
+        let isAdminRequest = false;
+        const authHeader = req.headers['authorization'];
+        if (authHeader) {
+            const token = authHeader.split(' ')[1];
+            const { data: { user } } = await supabase.auth.getUser(token);
+            if (user) {
+                const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
+                if (profile?.role === 'admin') isAdminRequest = true;
+            }
+        }
+
+        let query = supabase
+            .from('products')
+            .select('*, variations:product_variations(*)');
+
+        if (!isAdminRequest) {
+            query = query.eq('is_available', true);
+        }
+
+        query = query.order('created_at', { ascending: false });
+
+        const { data: products, error } = await query;
+
+        if (error) throw error;
+
+        // Filter active variations for non-admins if not handled by RLS (RLS handles it though)
+        // Transformation to match exact old structure if needed (Supabase returns struct slightly differently)
+        // Old: { ...product, variations: [...] } - Supabase returns this structure automatically with alias.
+
+        res.json(products);
+    } catch (err) {
+        console.error('Products error:', err.message);
+        res.status(500).json({ error: 'Failed to fetch products' });
+    }
+});
+
+app.get('/api/products/search', async (req, res) => {
+    try {
+        const { query: searchQuery, category } = req.query;
+
+        let query = supabase
+            .from('products')
+            .select('*, variations:product_variations(*)');
+
+        // Note: RLS will automatically filter is_available unless Admin
+
+        if (searchQuery) {
+            // ILIKE for case-insensitive search
+            query = query.or(`name.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`);
+        }
+
+        if (category && category !== 'All Products') {
+            query = query.eq('category', category);
+        }
+
+        query = query.order('created_at', { ascending: false });
+
+        const { data: products, error } = await query;
+        if (error) throw error;
+
+        res.json(products);
+    } catch (err) {
+        console.error('Search error:', err.message);
+        res.status(500).json({ error: 'Failed to search products' });
+    }
+});
+
+// ==================== CART ENDPOINTS ====================
+app.get('/api/cart', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        // Join cart -> product_variations -> products
+        const { data: cartItems, error } = await supabase
+            .from('cart')
+            .select(`
+                *,
+                variation:variation_id (
+                    weight,
+                    price,
+                    is_active,
+                    product:product_id (
+                        name,
+                        image_url,
+                        is_available
+                    )
+                )
+            `)
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        // Flatten structure to match old API response
+        // Old: { ...cart, name, weight, price, image_url }
+        const formattedItems = cartItems.map(item => ({
+            id: item.id,
+            user_id: item.user_id,
+            variation_id: item.variation_id,
+            quantity: item.quantity,
+            created_at: item.created_at,
+            // Flattened fields
+            name: item.variation?.product?.name,
+            image_url: item.variation?.product?.image_url,
+            weight: item.variation?.weight,
+            price: item.variation?.price
+        })).filter(item => item.name); // Filter out if product missing
+
+        res.json(formattedItems);
+    } catch (err) {
+        console.error('Cart error:', err.message);
+        res.status(500).json({ error: 'Failed to fetch cart' });
+    }
+});
+
+app.post('/api/cart', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { variation_id, quantity = 1 } = req.body;
+
+        if (!variation_id) return res.status(400).json({ error: 'Variation ID required' });
+
+        // Check exists
+        const { data: existing } = await supabase
+            .from('cart')
+            .select('id, quantity')
+            .eq('user_id', userId)
+            .eq('variation_id', variation_id)
+            .single();
+
+        if (existing) {
+            const newQuantity = existing.quantity + quantity;
+            const { error } = await supabase
+                .from('cart')
+                .update({ quantity: newQuantity })
+                .eq('id', existing.id);
+            if (error) throw error;
+        } else {
+            const { error } = await supabase
+                .from('cart')
+                .insert({ user_id: userId, variation_id, quantity });
+            if (error) throw error;
+        }
+
+        res.json({ message: 'Item added to cart successfully' });
+    } catch (err) {
+        console.error('Add to cart error:', err.message);
+        res.status(500).json({ error: 'Failed to add to cart' });
+    }
+});
+
+app.put('/api/cart/:id', authenticateToken, async (req, res) => {
+    try {
+        const cartId = req.params.id; // UUID now
+        const { quantity } = req.body;
+        const userId = req.user.id;
+
+        if (quantity < 1) return res.status(400).json({ error: 'Quantity must be at least 1' });
+
+        const { error } = await supabase
+            .from('cart')
+            .update({ quantity })
+            .eq('id', cartId)
+            .eq('user_id', userId); // Ensure ownership
+
+        if (error) throw error;
+
+        res.json({ message: 'Cart updated successfully' });
+    } catch (err) {
+        console.error('Update cart error:', err.message);
+        res.status(500).json({ error: 'Failed to update cart' });
+    }
+});
+
+app.delete('/api/cart/:id', authenticateToken, async (req, res) => {
+    try {
+        const cartId = req.params.id;
+        const userId = req.user.id;
+
+        const { error } = await supabase
+            .from('cart')
+            .delete()
+            .eq('id', cartId)
+            .eq('user_id', userId);
+
+        if (error) throw error;
+
+        res.json({ message: 'Item removed from cart successfully' });
+    } catch (err) {
+        console.error('Remove cart error:', err.message);
+        res.status(500).json({ error: 'Failed to remove from cart' });
+    }
+});
+
+app.delete('/api/cart', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { error } = await supabase.from('cart').delete().eq('user_id', userId);
+        if (error) throw error;
+        res.json({ message: 'Cart cleared successfully' });
+    } catch (err) {
+        console.error('Clear cart error:', err.message);
+        res.status(500).json({ error: 'Failed to clear cart' });
+    }
+});
+
+// ==================== GEOCODING (External API) ====================
+app.get('/api/geocode', async (req, res) => {
+    try {
+        const { q } = req.query;
+        if (!q) return res.status(400).json({ error: 'Query parameter q is required' });
+
+        const https = require('https');
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`;
+
+        https.get(url, { headers: { 'User-Agent': 'NadeemBeefCentre/1.0' } }, (response) => {
+            let data = '';
+            response.on('data', (chunk) => data += chunk);
+            response.on('end', () => {
+                try {
+                    res.json(JSON.parse(data));
+                } catch (e) {
+                    res.status(500).json({ error: 'Failed to parse geocoding response' });
+                }
+            });
+        }).on('error', (err) => {
+            res.status(500).json({ error: 'Geocoding service unavailable' });
+        });
+    } catch (err) {
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
+// ==================== ADDRESS ENDPOINTS ====================
+app.get('/api/addresses', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { data: addresses, error } = await supabase
+            .from('addresses')
+            .select('*')
+            .eq('user_id', userId)
+            .order('is_default', { ascending: false })
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        res.json({ addresses });
+    } catch (err) {
+        console.error('Addresses error:', err.message);
+        res.status(500).json({ error: 'Failed to fetch addresses' });
+    }
+});
+
+app.post('/api/addresses', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { full_address, landmark, pincode, is_default = false } = req.body;
+
+        if (!full_address || !pincode) return res.status(400).json({ error: 'Address required' });
+
+        if (is_default) {
+            await supabase.from('addresses').update({ is_default: false }).eq('user_id', userId);
+        }
+
+        const { data, error } = await supabase
+            .from('addresses')
+            .insert({
+                user_id: userId,
+                full_address,
+                landmark: landmark || '',
+                pincode,
+                is_default
+            })
+            .select()
+            .single();
+
+        if (error) throw error;
+        res.status(201).json({ id: data.id, message: 'Address added successfully' });
+    } catch (err) {
+        console.error('Add address error:', err.message);
+        res.status(500).json({ error: 'Failed to add address' });
+    }
+});
+
+app.put('/api/addresses/:id', authenticateToken, async (req, res) => {
+    try {
+        const addressId = req.params.id;
+        const userId = req.user.id;
+        const { full_address, landmark, pincode, is_default } = req.body;
+
+        if (is_default) {
+            await supabase.from('addresses').update({ is_default: false }).eq('user_id', userId);
+        }
+
+        const { error } = await supabase
+            .from('addresses')
+            .update({ full_address, landmark, pincode, is_default })
+            .eq('id', addressId)
+            .eq('user_id', userId);
+
+        if (error) throw error;
+        res.json({ message: 'Address updated successfully' });
+    } catch (err) {
+        console.error('Update address error:', err.message);
+        res.status(500).json({ error: 'Failed to update address' });
+    }
+});
+
+app.delete('/api/addresses/:id', authenticateToken, async (req, res) => {
+    try {
+        const addressId = req.params.id;
+        const userId = req.user.id;
+        const { error } = await supabase.from('addresses').delete().eq('id', addressId).eq('user_id', userId);
+        if (error) throw error;
+        res.json({ message: 'Address deleted successfully' });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to delete address' });
+    }
+});
+
+// ==================== ORDER ENDPOINTS (Using RPC) ====================
+app.post('/api/orders', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { address_id, payment_method = 'cod', coupon_code } = req.body;
+
+        if (!address_id) return res.status(400).json({ error: 'Delivery address is required' });
+
+        // Fetch cart items to pass to RPC
+        const { data: cartItems, error: cartError } = await supabase
+            .from('cart')
+            .select('variation_id, quantity')
+            .eq('user_id', userId);
+
+        if (cartError || !cartItems.length) return res.status(400).json({ error: 'Cart is empty' });
+
+        // Call RPC 'place_order'
+        const { data: orderResult, error: orderError } = await supabase.rpc('place_order', {
+            p_address_id: address_id,
+            p_payment_method: payment_method,
+            p_coupon_code: coupon_code,
+            p_items: cartItems
+        });
+
+        if (orderError) {
+            throw new Error(orderError.message);
+        }
+
+        // Fetch full order details to return
+        const { data: fullOrder, error: fetchError } = await supabase
+            .from('orders')
+            .select('*, addresses(*)')
+            .eq('id', orderResult.id)
+            .single();
+
+        if (fetchError) throw fetchError;
+
+        // Flatten address for frontend compatibility if needed, or frontend adapts. 
+        // Old API returned: o.*, a.full_address...
+        // Construct response:
+        const responseOrder = {
+            ...fullOrder,
+            full_address: fullOrder.addresses?.full_address,
+            landmark: fullOrder.addresses?.landmark,
+            city: fullOrder.addresses?.city,
+            pincode: fullOrder.addresses?.pincode
+        };
+
+        res.status(201).json({ order: responseOrder });
+
+    } catch (err) {
+        console.error('Create order error:', err.message);
+        res.status(500).json({ error: err.message || 'Failed to place order' });
+    }
+});
+
+app.get('/api/orders', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        let query = supabase
+            .from('orders')
+            .select(`
+                *,
+                addresses (full_address, landmark, city, pincode),
+                delivery_boy:delivery_boy_id (name) 
+            `)
+            .eq('user_id', userId)
+            .order('placed_at', { ascending: false });
+
+        const { data: orders, error } = await query;
+        if (error) throw error;
+
+        // Flatten
+        const formattedOrders = orders.map(o => ({
+            ...o,
+            full_address: o.addresses?.full_address,
+            landmark: o.addresses?.landmark,
+            city: o.addresses?.city,
+            pincode: o.addresses?.pincode,
+            delivery_boy_name: o.delivery_boy?.name
+        }));
+
+        res.json({ orders: formattedOrders });
+    } catch (err) {
+        console.error('Get orders error:', err.message);
+        res.status(500).json({ error: 'Failed to fetch orders' });
+    }
+});
+
+// ==================== PAYMENT / COUPONS / PROFILE ====================
+app.post('/api/payment/create-order', authenticateToken, async (req, res) => {
+    const Razorpay = require('razorpay');
+    const razorpay = new Razorpay({
+        key_id: process.env.RAZORPAY_KEY_ID || 'rzp_test',
+        key_secret: process.env.RAZORPAY_KEY_SECRET || 'secret'
+    });
+    try {
+        const { amount, currency = 'INR' } = req.body;
+        const order = await razorpay.orders.create({ amount: amount * 100, currency, receipt: `receipt_${Date.now()}` });
+        res.json(order);
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to create payment order' });
+    }
+});
+
+app.post('/api/payment/verify', authenticateToken, async (req, res) => {
+    try {
+        const { razorpay_order_id, razorpay_payment_id, razorpay_signature, order_id } = req.body;
+        const crypto = require('crypto');
+        const hmac = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET);
+        hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
+
+        if (hmac.digest('hex') === razorpay_signature) {
+            await supabase.from('orders').update({
+                payment_status: 'completed',
+                order_status: 'confirmed',
+                razorpay_payment_id,
+                razorpay_order_id,
+                razorpay_signature
+            }).eq('id', order_id);
+            res.json({ status: 'success', message: 'Payment verified' });
+        } else {
+            res.status(400).json({ status: 'failure', message: 'Invalid signature' });
+        }
+    } catch (error) {
+        res.status(500).json({ error: 'Payment verification failed' });
+    }
+});
+
+app.post('/api/coupons/validate', authenticateToken, async (req, res) => {
+    try {
+        const { code, order_amount } = req.body;
+        if (!code) return res.status(400).json({ error: 'Coupon code required' });
+
+        const { data: coupon, error } = await supabase
+            .from('coupons')
+            .select('*')
+            .eq('code', code)
+            .eq('is_active', true)
+            .single();
+
+        if (error || !coupon) return res.status(400).json({ error: 'Invalid coupon' });
+
+        // Date checks
+        const now = new Date();
+        if (new Date(coupon.valid_from) > now || (coupon.valid_until && new Date(coupon.valid_until) < now) || coupon.times_used >= coupon.usage_limit) {
+            return res.status(400).json({ error: 'Coupon expired or limit reached' });
+        }
+
+        if (order_amount < coupon.min_order_amount) {
+            return res.status(400).json({ error: `Min order amount is ${coupon.min_order_amount}` });
+        }
+
+        let discount = 0;
+        if (coupon.discount_type === 'percentage') {
+            discount = (order_amount * coupon.discount_value) / 100;
+            if (coupon.max_discount && discount > coupon.max_discount) discount = coupon.max_discount;
+        } else {
+            discount = coupon.discount_value;
+        }
+
+        res.json({
+            valid: true,
+            discount,
+            coupon_type: coupon.discount_type,
+            coupon_value: coupon.discount_value,
+            max_discount: coupon.max_discount
+        });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to validate coupon' });
+    }
+});
+
+app.get('/api/profile', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        // simple stats
+        const { count: total_orders } = await supabase
+            .from('orders')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId);
+
+        const { data: orders } = await supabase
+            .from('orders')
+            .select('final_amount')
+            .eq('user_id', userId);
+
+        const total_spent = orders?.reduce((sum, o) => sum + (parseFloat(o.final_amount) || 0), 0) || 0;
+
+        const { data: recentOrders } = await supabase
+            .from('orders')
+            .select('id, order_number, final_amount, order_status, placed_at')
+            .eq('user_id', userId)
+            .order('placed_at', { ascending: false })
+            .limit(5);
+
+        let member_level = 'New';
+        if (total_spent >= 20000) member_level = 'Gold';
+        else if (total_spent >= 5000) member_level = 'Silver';
+
+        res.json({
+            user: req.user,
+            stats: {
+                total_orders: total_orders || 0,
+                total_spent,
+                recent_orders: recentOrders,
+                reward_points: 0,
+                member_level
+            }
+        });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to fetch profile' });
+    }
+});
+
+app.put('/api/profile', authenticateToken, async (req, res) => {
+    try {
+        const { name, phone } = req.body;
+        const userId = req.user.id; // UUID
+
+        // Update profiles table
+        const { error } = await supabase
+            .from('profiles')
+            .update({ name, phone })
+            .eq('id', userId);
+
+        if (error) throw error;
+
+        // Also update auth metadata? Supabase recommends keeping sync. 
+        // Client can do it, or we do it here using admin client if we had it.
+        // For now profiles is the source of truth for app logic.
+
+        res.json({ user: { ...req.user, name, phone }, message: 'Profile updated' });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to update profile' });
+    }
+});
+
+
+server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+    console.log(`Supabase URL: ${process.env.SUPABASE_URL}`);
+});

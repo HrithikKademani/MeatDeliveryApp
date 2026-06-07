@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "308431311889",
+    "project_id": "nadeembeefcentre-bda82",
+    "storage_bucket": "nadeembeefcentre-bda82.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:308431311889:android:8b30ee4dae0339a06f4db0",
+        "android_client_info": {
+          "package_name": "com.anonymous.MelhanUniversal"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYkP4_eQajEr0fCTTk_dbB9BS64Mz82mE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
