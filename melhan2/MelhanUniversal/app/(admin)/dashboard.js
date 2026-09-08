@@ -41,7 +41,8 @@ export default function AdminDashboard() {
                 .select('id')
                 .is('delivery_boy_id', null)
                 .neq('order_status', 'delivered')
-                .neq('order_status', 'cancelled');
+                .neq('order_status', 'cancelled')
+                .neq('order_status', 'pending_payment');
 
             // 3. Total Products
             const { count: productCount } = await supabase
@@ -74,6 +75,7 @@ export default function AdminDashboard() {
                     created_at,
                     user_id
                 `)
+                .neq('order_status', 'pending_payment')
                 .order('created_at', { ascending: false })
                 .limit(10);
 

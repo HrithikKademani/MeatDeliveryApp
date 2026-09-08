@@ -1,7 +1,10 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function CustomerLayout() {
+    const insets = useSafeAreaInsets();
+
     return (
         <Tabs
             screenOptions={({ route }) => ({
@@ -12,9 +15,9 @@ export default function CustomerLayout() {
                     backgroundColor: 'white',
                     borderTopWidth: 1,
                     borderTopColor: '#f1f5f9',
-                    height: 62,
-                    paddingBottom: 8,
-                    paddingTop: 6,
+                    paddingTop: 8,
+                    paddingBottom: Math.max(insets.bottom, 10),
+                    height: 60 + Math.max(insets.bottom, 10),
                 },
                 tabBarLabelStyle: {
                     fontSize: 11,

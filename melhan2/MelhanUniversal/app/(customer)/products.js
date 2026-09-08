@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     View, Text, StyleSheet, TextInput, TouchableOpacity,
-    Image, FlatList, Dimensions, ActivityIndicator, Alert, StatusBar, ScrollView
+    Image, FlatList, Dimensions, ActivityIndicator, Alert, StatusBar, ScrollView, RefreshControl
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/context/AuthContext';
 import { useCart } from '../../src/context/CartContext';
@@ -25,6 +25,7 @@ const CATEGORY_IMAGE_MAP = {
 export default function ProductsPage() {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCategory, setSelectedCategory] = useState('');
     const [categories, setCategories] = useState(['All Products']);
@@ -84,7 +85,17 @@ export default function ProductsPage() {
         }
     }, [searchTerm, selectedCategory]);
 
-    useEffect(() => { fetchProducts(); }, [fetchProducts]);
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        await fetchProducts();
+        setRefreshing(false);
+    }, [fetchProducts]);
+
+    useFocusEffect(
+        useCallback(() => {
+            fetchProducts();
+        }, [fetchProducts])
+    );
 
     const getProductImage = (product) => {
         if (product.image_url && product.image_url.trim() !== '') return product.image_url;
@@ -345,6 +356,9 @@ export default function ProductsPage() {
                     columnWrapperStyle={styles.columnWrapper}
                     contentContainerStyle={styles.productsGrid}
                     showsVerticalScrollIndicator={false}
+                    refreshControl={
+                        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#dc2626"]} />
+                    }
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
                             <Text style={styles.emptyIcon}>🥩</Text>

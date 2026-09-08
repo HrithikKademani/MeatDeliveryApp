@@ -197,23 +197,56 @@ export default function AdminProducts() {
                 const { error } = await supabase.from('products').update(payload).eq('id', productId);
                 if (error) throw error;
 
-                // Delete old variations and re-insert (simplest approach for edit)
-                await supabase.from('product_variations').delete().eq('product_id', productId);
+                // Get existing variations to find which ones were deleted
+                const { data: existingVars } = await supabase.from('product_variations').select('id').eq('product_id', productId);
+                
+                const keptVarIds = validVariations.filter(v => v.id).map(v => v.id);
+                const varsToDelete = (existingVars || []).filter(v => !keptVarIds.includes(v.id)).map(v => v.id);
+
+                if (varsToDelete.length > 0) {
+                    // Safe delete: clear from cart/order_items first
+                    await supabase.from('cart').delete().in('variation_id', varsToDelete);
+                    await supabase.from('order_items').update({ variation_id: null }).in('variation_id', varsToDelete);
+                    await supabase.from('product_variations').delete().in('id', varsToDelete);
+                }
+
+                // Update existing variations
+                const varsToUpdate = validVariations.filter(v => v.id);
+                for (const v of varsToUpdate) {
+                    await supabase.from('product_variations').update({
+                        weight: v.weight.trim(),
+                        price: parseFloat(v.price),
+                        stock_quantity: parseInt(v.stock_quantity) || 10,
+                    }).eq('id', v.id);
+                }
+
+                // Insert new variations
+                const newVars = validVariations.filter(v => !v.id).map(v => ({
+                    product_id: productId,
+                    weight: v.weight.trim(),
+                    price: parseFloat(v.price),
+                    stock_quantity: parseInt(v.stock_quantity) || 10,
+                }));
+                if (newVars.length > 0) {
+                    const { error: insErr } = await supabase.from('product_variations').insert(newVars);
+                    if (insErr) throw insErr;
+                }
+
             } else {
                 const { data, error } = await supabase.from('products').insert([payload]).select().single();
                 if (error) throw error;
                 productId = data.id;
-            }
 
-            // Insert all variations
-            const varPayload = validVariations.map(v => ({
-                product_id: productId,
-                weight: v.weight.trim(),
-                price: parseFloat(v.price),
-                stock_quantity: parseInt(v.stock_quantity) || 10,
-            }));
-            const { error: varErr } = await supabase.from('product_variations').insert(varPayload);
-            if (varErr) throw varErr;
+                // Insert all variations for new product
+                const varPayload = validVariations.map(v => ({
+                    product_id: productId,
+                    weight: v.weight.trim(),
+                    price: parseFloat(v.price),
+                    stock_quantity: parseInt(v.stock_quantity) || 10,
+                }));
+                const { error: varErr } = await supabase.from('product_variations').insert(varPayload);
+                if (varErr) throw varErr;
+            }
 
             setModalVisible(false);
             fetchProducts();

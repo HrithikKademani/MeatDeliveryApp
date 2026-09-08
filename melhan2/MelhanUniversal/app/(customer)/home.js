@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
-    Image, Dimensions, StatusBar, ActivityIndicator
+    Image, Dimensions, StatusBar, ActivityIndicator, RefreshControl
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/context/AuthContext';
 import { useCart } from '../../src/context/CartContext';
@@ -38,6 +39,7 @@ export default function HomePage() {
     const [loadingStats, setLoadingStats] = useState(true);
     const [greeting, setGreeting] = useState('');
     const [userName, setUserName] = useState('');
+    const [refreshing, setRefreshing] = useState(false);
 
     // Time-based greeting
     useEffect(() => {
@@ -47,46 +49,50 @@ export default function HomePage() {
         else setGreeting('Good Evening');
     }, []);
 
-    // Load user name from profiles
-    useEffect(() => {
-        const loadName = async () => {
-            if (!user) return;
-            try {
-                const { data } = await supabase
-                    .from('profiles')
-                    .select('name')
-                    .eq('id', user.id)
-                    .single();
-                if (data?.name) setUserName(data.name.split(' ')[0]);
-                else setUserName(user.email?.split('@')[0] || 'there');
-            } catch {
-                setUserName(user.email?.split('@')[0] || 'there');
-            }
-        };
-        loadName();
+    const loadName = async () => {
+        if (!user) return;
+        try {
+            const { data } = await supabase
+                .from('profiles')
+                .select('name')
+                .eq('id', user.id)
+                .single();
+            if (data?.name) setUserName(data.name.split(' ')[0]);
+            else setUserName(user.email?.split('@')[0] || 'there');
+        } catch {
+            setUserName(user.email?.split('@')[0] || 'there');
+        }
+    };
+
+    const loadStats = async () => {
+        try {
+            const { data } = await supabase
+                .from('products')
+                .select('category')
+                .not('category', 'is', null);
+
+            const unique = [...new Set((data || []).map(p => p.category).filter(Boolean))];
+            setCategories(unique);
+            setProductCount(data?.length || 0);
+        } catch (e) {
+            console.error(e);
+        } finally {
+            setLoadingStats(false);
+        }
+    };
+
+    useFocusEffect(
+        useCallback(() => {
+            loadName();
+            loadStats();
+        }, [user])
+    );
+
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        await Promise.all([loadName(), loadStats()]);
+        setRefreshing(false);
     }, [user]);
-
-    // Load categories from products
-    useEffect(() => {
-        const loadStats = async () => {
-            setLoadingStats(true);
-            try {
-                const { data } = await supabase
-                    .from('products')
-                    .select('category')
-                    .not('category', 'is', null);
-
-                const unique = [...new Set((data || []).map(p => p.category).filter(Boolean))];
-                setCategories(unique);
-                setProductCount(data?.length || 0);
-            } catch (e) {
-                console.error(e);
-            } finally {
-                setLoadingStats(false);
-            }
-        };
-        loadStats();
-    }, []);
 
     const cartCount = cartItems?.reduce((sum, i) => sum + i.quantity, 0) || 0;
 
@@ -112,7 +118,11 @@ export default function HomePage() {
                 </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            <ScrollView 
+                showsVerticalScrollIndicator={false} 
+                contentContainerStyle={styles.scrollContent}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#dc2626"]} />}
+            >
 
                 {/* Hero Banner */}
                 <View style={styles.heroBanner}>

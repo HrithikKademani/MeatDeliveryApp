@@ -22,6 +22,7 @@ export default function AdminOrders() {
             let query = supabase
                 .from('orders')
                 .select('*')
+                .neq('order_status', 'pending_payment')
                 .order('created_at', { ascending: false });
 
             if (filter !== 'all') {

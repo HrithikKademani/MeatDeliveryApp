@@ -3,7 +3,7 @@
     "name": "NBC Premium Beef",
     "slug": "melhanuniversal",
     "scheme": "melhanuniversal",
-    "version": "1.0.0",
+    "version": "1.0.8",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./logo.jpeg",
@@ -13,7 +13,13 @@
       "backgroundColor": "#7c0a02"
     },
     "android": {
-      "package": "com.anonymous.MelhanUniversal",
+      "package": "com.nadeembeefcentre.app",
+      "versionCode": 11,
+      "permissions": [
+        "INTERNET",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
       "googleServicesFile": "./google-services.json",
       "newArchEnabled": true,
       "adaptiveIcon": {
@@ -35,6 +41,16 @@
           "sounds": [
             "./assets/sounds/ring.wav"
           ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "buildToolsVersion": "36.0.0"
+          }
         }
       ]
     ],

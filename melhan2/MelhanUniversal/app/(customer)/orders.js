@@ -3,7 +3,7 @@ import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
     ActivityIndicator, Modal, Image, Dimensions, RefreshControl
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../src/context/AuthContext';
 import { supabase } from '../../src/lib/supabase';
@@ -58,12 +58,11 @@ export default function OrdersPage() {
                         )
                     ),
                     address:addresses (
-                        full_address,
-                        city,
-                        pincode
+                        full_address, landmark, pincode, city, state
                     )
                 `)
                 .eq('user_id', user.id)
+                .neq('order_status', 'pending_payment')
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
@@ -88,6 +87,12 @@ export default function OrdersPage() {
             setRefreshing(false);
         }
     }, [user]);
+
+    useFocusEffect(
+        useCallback(() => {
+            fetchOrders();
+        }, [fetchOrders])
+    );
 
     useEffect(() => {
         fetchOrders();

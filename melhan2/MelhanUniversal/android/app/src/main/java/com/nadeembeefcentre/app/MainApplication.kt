@@ -1,4 +1,4 @@
-package com.anonymous.MelhanUniversal
+package com.nadeembeefcentre.app
 
 import android.app.Application
 import android.content.res.Configuration

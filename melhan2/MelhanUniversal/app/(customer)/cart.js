@@ -280,7 +280,7 @@ export default function CartPage() {
                 subtotal,
                 final_amount: total,
                 discount,
-                order_status: 'placed',         // ✅ pending payment
+                order_status: 'pending_payment',         // ✅ changed from 'placed'
                 payment_method: paymentMethod,  // ✅ valid enum
                 payment_status: 'pending',      // ✅ payment not done yet
             })
@@ -392,6 +392,9 @@ export default function CartPage() {
                 }
 
                 // Step 2: Signature verified ✅ and DB updated
+                // Ensure order_status is placed now that payment succeeded!
+                await supabase.from('orders').update({ order_status: 'placed', payment_status: 'paid' }).eq('id', pendingOrderId);
+
                 // Clear cart & show success
                 await clearCart();
                 setPendingOrderId(null);
@@ -406,9 +409,17 @@ export default function CartPage() {
             }
 
         } else if (msg.type === 'dismissed') {
-            Alert.alert('Payment Cancelled', 'Payment window closed. Your pending order can be paid later.');
+            if (pendingOrderId) {
+                await supabase.from('orders').update({ order_status: 'cancelled', payment_status: 'failed' }).eq('id', pendingOrderId);
+                setPendingOrderId(null);
+            }
+            Alert.alert('Payment Cancelled', 'Payment window closed. Order was not placed.');
 
         } else if (msg.type === 'failed') {
+            if (pendingOrderId) {
+                await supabase.from('orders').update({ order_status: 'cancelled', payment_status: 'failed' }).eq('id', pendingOrderId);
+                setPendingOrderId(null);
+            }
             Alert.alert('❌ Payment Failed', msg.description || 'Payment was declined. Please try again or use COD.');
         }
     };
