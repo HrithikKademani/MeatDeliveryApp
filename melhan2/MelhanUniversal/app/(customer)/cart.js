@@ -59,7 +59,7 @@ const getRazorpayHTML = ({ keyId, razorpayOrderId, amount, name, email, phone, b
         key: "${keyId}",
         amount: "${amount}",
         currency: "INR",
-        name: "${businessName || 'Melhan Universal'}",
+        name: "${businessName || 'NBC Premium Beef'}",
         description: "Order Payment",
         order_id: "${razorpayOrderId}",
         
@@ -351,7 +351,7 @@ export default function CartPage() {
                 name: user?.user_metadata?.name || '',
                 email: user?.email || '',
                 phone: user?.user_metadata?.phone || '',
-                businessName: 'Melhan Universal',
+                businessName: 'NBC Premium Beef',
             });
             setRazorpayHtml(html);
             setRazorpayVisible(true);
@@ -722,7 +722,7 @@ export default function CartPage() {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8fafc' },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    header: { padding: 20, paddingTop: 50, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+    header: { padding: 20, paddingTop: 20, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
     headerTitle: { fontSize: 24, fontWeight: 'bold', color: '#0f172a' },
     headerSubtitle: { color: '#64748b' },
 
@@ -795,7 +795,7 @@ const styles = StyleSheet.create({
 
     // Razorpay WebView
     webviewContainer: { flex: 1, backgroundColor: 'white' },
-    webviewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, paddingTop: 50, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+    webviewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, paddingTop: 20, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
     webviewTitle: { fontSize: 18, fontWeight: 'bold', color: '#0f172a' },
     rzpSecureBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f0fdf4', paddingVertical: 8 },
     rzpSecureBannerText: { fontSize: 12, color: '#16a34a', fontWeight: '500' },

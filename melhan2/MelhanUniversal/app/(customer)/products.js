@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8fafc' },
 
     header: {
-        backgroundColor: 'white', paddingHorizontal: 20, paddingTop: 50, paddingBottom: 16,
+        backgroundColor: 'white', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16,
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
         borderBottomWidth: 1, borderBottomColor: '#f1f5f9',
     },

@@ -18,19 +18,24 @@ export const AuthProvider = ({ children }) => {
     // Track if a SIGNED_IN event is already being handled (prevent double-fire)
     const handlingSignIn = useRef(false);
 
-    const { expoPushToken } = usePushNotifications();
+    const { fcmToken } = usePushNotifications();
 
-    // ── Save push token to profile whenever user or token changes ──
+    // ── Save push token to user_devices whenever user or token changes ──
     useEffect(() => {
-        if (user?.id && expoPushToken) {
-            supabase.from('profiles')
-                .update({ expo_push_token: expoPushToken })
-                .eq('id', user.id)
+        if (user?.id && fcmToken) {
+            supabase.from('user_devices')
+                .upsert({ 
+                    user_id: user.id, 
+                    fcm_token: fcmToken,
+                    platform: Platform.OS,
+                    is_active: true,
+                    last_seen_at: new Date().toISOString()
+                }, { onConflict: 'user_id, fcm_token' })
                 .then(({ error }) => {
-                    if (error) console.error("Error saving push token:", error.message);
+                    if (error) console.error("Error saving FCM token:", error.message);
                 });
         }
-    }, [user?.id, expoPushToken]);
+    }, [user?.id, fcmToken]);
 
     // ─────────────────────────────────────────────────────────────────────────
     // buildFullUser: fetches real role/name/phone from profiles table.

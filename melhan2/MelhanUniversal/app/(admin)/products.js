@@ -492,7 +492,7 @@ export default function AdminProducts() {
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8fafc' },
-    addBtn: { flexDirection: 'row', backgroundColor: '#dc2626', margin: 16, padding: 16, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 50 },
+    addBtn: { flexDirection: 'row', backgroundColor: '#dc2626', margin: 16, padding: 16, borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 16 },
     addText: { color: 'white', fontWeight: 'bold', marginLeft: 8 },
 
     filterRow: { flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 12, gap: 8 },

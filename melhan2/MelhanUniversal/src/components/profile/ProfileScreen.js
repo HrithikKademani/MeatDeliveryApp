@@ -183,7 +183,7 @@ const ProfileScreen = ({ user, logout, role }) => {
                     <Text style={styles.logoutBtnText}>Logout</Text>
                 </TouchableOpacity>
 
-                <Text style={styles.versionText}>App Version 1.0.4 • Melhan Delivery</Text>
+                <Text style={styles.versionText}>App Version 1.0.4 • NBC Premium Beef</Text>
             </ScrollView>
 
             <EditProfileModal
