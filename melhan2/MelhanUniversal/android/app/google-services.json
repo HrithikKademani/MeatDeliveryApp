@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "308431311889",
-    "project_id": "nadeembeefcentre-bda82",
-    "storage_bucket": "nadeembeefcentre-bda82.firebasestorage.app"
+    "project_number": "984148435880",
+    "project_id": "nadeembeefcentre-45846",
+    "storage_bucket": "nadeembeefcentre-45846.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:308431311889:android:8b30ee4dae0339a06f4db0",
+        "mobilesdk_app_id": "1:984148435880:android:52166bce2df497d69b739d",
         "android_client_info": {
           "package_name": "com.nadeembeefcentre.app"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAYkP4_eQajEr0fCTTk_dbB9BS64Mz82mE"
+          "current_key": "AIzaSyB0s7-Z4xh1dKOOMuljxwR_ubFjghrBymI"
         }
       ],
       "services": {

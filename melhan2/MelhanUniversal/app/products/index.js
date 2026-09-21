@@ -5,13 +5,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useCart } from '../../src/context/CartContext';
-
-// TODO: CHANGE THIS TO YOUR COMPUTER'S LOCAL IP ADDRESS
-const LOCAL_IP = '192.168.18.22';
-
-const API_BASE = Platform.OS === 'web'
-    ? 'http://localhost:5000/api'
-    : `http://${LOCAL_IP}:5000/api`;
+import { API_BASE_URL } from '../../src/config';
 
 export default function ProductsScreen() {
     const [products, setProducts] = useState([]);
@@ -33,7 +27,7 @@ export default function ProductsScreen() {
 
     const fetchProducts = async () => {
         try {
-            const response = await fetch(`${API_BASE}/products`);
+            const response = await fetch(`${API_BASE_URL}/products`);
             if (response.ok) {
                 const data = await response.json();
                 const productList = Array.isArray(data) ? data : (data.products || []);

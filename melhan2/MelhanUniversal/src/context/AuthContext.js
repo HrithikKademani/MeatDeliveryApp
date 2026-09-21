@@ -5,6 +5,8 @@ import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { usePushNotifications } from '../hooks/usePushNotifications';
 
+import { API_BASE_URL } from '../config';
+
 const AuthContext = createContext({});
 
 export const useAuth = () => useContext(AuthContext);
@@ -20,21 +22,36 @@ export const AuthProvider = ({ children }) => {
 
     const { fcmToken } = usePushNotifications();
 
-    // ── Save push token to user_devices whenever user or token changes ──
+    // ── Save push token to backend whenever user or token changes ──
     useEffect(() => {
-        if (user?.id && fcmToken) {
-            supabase.from('user_devices')
-                .upsert({ 
-                    user_id: user.id, 
-                    fcm_token: fcmToken,
-                    platform: Platform.OS,
-                    is_active: true,
-                    last_seen_at: new Date().toISOString()
-                }, { onConflict: 'user_id, fcm_token' })
-                .then(({ error }) => {
-                    if (error) console.error("Error saving FCM token:", error.message);
-                });
-        }
+        const registerDeviceToken = async () => {
+            if (user?.id && fcmToken) {
+                try {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    if (!session?.access_token) return;
+
+                    const maskedToken = fcmToken.substring(0, 5) + '...' + fcmToken.substring(fcmToken.length - 5);
+                    console.log(`[FCM] Token generated: YES`);
+                    console.log(`[FCM] Registration request started to Supabase`);
+                    
+                    const { error } = await supabase.from('user_devices').upsert({
+                        user_id: user.id,
+                        fcm_token: fcmToken,
+                        platform: Platform.OS,
+                        is_active: true
+                    }, { onConflict: 'user_id, fcm_token' });
+                    
+                    if (error) {
+                        console.error("[FCM] Registration failure. Error saving FCM token via API:", error.message);
+                    } else {
+                        console.log("[FCM] Registration success.");
+                    }
+                } catch (e) {
+                    console.error("[FCM] Registration failure. Exception:", e.message);
+                }
+            }
+        };
+        registerDeviceToken();
     }, [user?.id, fcmToken]);
 
     // ─────────────────────────────────────────────────────────────────────────

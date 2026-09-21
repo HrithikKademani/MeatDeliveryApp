@@ -4,11 +4,9 @@ import { useAuth } from '../../src/context/AuthContext';
 import { Link, useRouter } from 'expo-router';
 import { supabase } from '../../src/lib/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { API_BASE_URL } from '../../src/config';
 
-// API Base URL - Localhost for Android Emulator
-const API_BASE = 'http://10.0.2.2:5000/api';
-
-export default function Login() {
+export default function LoginScreen() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);

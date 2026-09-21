@@ -17,21 +17,38 @@ try {
 }
 
 export const usePushNotifications = () => {
-  const [expoPushToken, setExpoPushToken] = useState('');
+  const [fcmToken, setFcmToken] = useState('');
   const notificationListener = useRef();
   const responseListener = useRef();
 
   useEffect(() => {
     registerForPushNotificationsAsync().then(token => {
-      if (token) setExpoPushToken(token);
+      if (token) setFcmToken(token);
     });
 
     notificationListener.current = Notifications.addNotificationReceivedListener(notification => {
-      console.log('Notification received:', notification);
+      console.log('Notification received in foreground:', notification);
     });
 
     responseListener.current = Notifications.addNotificationResponseReceivedListener(response => {
-      console.log('Notification response:', response);
+      console.log('Notification tapped:', response);
+      const data = response.notification.request.content.data;
+      if (data) {
+        import('expo-router').then(({ router }) => {
+          if (data.type === 'new_order' || data.type === 'delivery_assigned') {
+            // Check current user role via async storage or assume they are on the correct dashboard
+            // For now, let's route to the general order details if we have an order_id.
+            // Both Admin and Delivery boy have their own flows, but if we can't tell easily here,
+            // we'll rely on the dashboard tabs. 
+            // A safer approach: If it's a new order, it's for Admin. If delivery assigned, it's for Delivery Boy.
+            if (data.type === 'new_order') {
+              router.push('/(admin)'); // Routes to admin dashboard
+            } else if (data.type === 'delivery_assigned') {
+              router.push('/(delivery)'); // Routes to delivery dashboard
+            }
+          }
+        });
+      }
     });
 
     return () => {
@@ -59,7 +76,7 @@ export const usePushNotifications = () => {
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#dc2626',
-          sound: isExpoGo ? 'default' : 'ring.wav', // Custom sound file only in real app builds
+          sound: isExpoGo ? 'default' : 'ring.wav',
         });
       }
 
@@ -74,16 +91,10 @@ export const usePushNotifications = () => {
           console.log('Failed to get push token for push notification!');
           return null;
         }
-        // Learn more about projectId: https://docs.expo.dev/push-notifications/push-notifications-setup/#configure-projectid
-        const projectId =
-          Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
         
-        token = (
-          await Notifications.getExpoPushTokenAsync({
-            projectId,
-          })
-        ).data;
-        console.log("Expo Push Token:", token);
+        // Use getDevicePushTokenAsync for direct raw FCM token
+        token = (await Notifications.getDevicePushTokenAsync()).data;
+        console.log("Raw FCM Device Token:", token);
       } else {
         console.log('Must use physical device for Push Notifications');
       }
@@ -94,5 +105,5 @@ export const usePushNotifications = () => {
     return token;
   }
 
-  return { expoPushToken };
+  return { fcmToken };
 };

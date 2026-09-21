@@ -132,6 +132,21 @@ export default function AdminOrders() {
                 .eq('id', assigningOrder.id);
 
             if (error) throw error;
+            
+            // --- TRIGGER FCM NOTIFICATION ---
+            try {
+                await supabase.functions.invoke('notify', {
+                    body: { 
+                        action: 'order_assigned', 
+                        order_id: assigningOrder.id,
+                        order_number: assigningOrder.order_number || assigningOrder.id,
+                        delivery_boy_id: riderId 
+                    }
+                });
+            } catch (notifErr) {
+                console.error('Failed to trigger assignment notification:', notifErr.message);
+            }
+
             Alert.alert('Success', 'Rider assigned. Status unchanged.');
             setAssigningOrder(null);
             fetchOrders();

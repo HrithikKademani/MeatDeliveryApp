@@ -248,7 +248,7 @@ export default function CartPage() {
                 payment_method: 'cod',          // ✅ valid enum value
                 payment_status: 'pending',
             })
-            .select('id')
+            .select('id, order_number')
             .single();
         if (orderError) throw orderError;
 
@@ -262,6 +262,15 @@ export default function CartPage() {
         }));
         const { error: itemsError } = await supabase.from('order_items').insert(orderItems);
         if (itemsError) throw itemsError;
+
+        // --- TRIGGER FCM NOTIFICATION ---
+        try {
+            await supabase.functions.invoke('notify', {
+                body: { action: 'new_order', order_id: orderData.id, order_number: orderData.order_number }
+            });
+        } catch (notifErr) {
+            console.error('Failed to trigger notification:', notifErr.message);
+        }
 
         return orderData.id;
     };
@@ -393,7 +402,22 @@ export default function CartPage() {
 
                 // Step 2: Signature verified ✅ and DB updated
                 // Ensure order_status is placed now that payment succeeded!
-                await supabase.from('orders').update({ order_status: 'placed', payment_status: 'paid' }).eq('id', pendingOrderId);
+                const { data: updatedOrder } = await supabase.from('orders')
+                    .update({ order_status: 'placed', payment_status: 'paid' })
+                    .eq('id', pendingOrderId)
+                    .select('id, order_number')
+                    .single();
+
+                // --- TRIGGER FCM NOTIFICATION ---
+                try {
+                    if (updatedOrder) {
+                        await supabase.functions.invoke('notify', {
+                            body: { action: 'new_order', order_id: updatedOrder.id, order_number: updatedOrder.order_number }
+                        });
+                    }
+                } catch (notifErr) {
+                    console.error('Failed to trigger online order notification:', notifErr.message);
+                }
 
                 // Clear cart & show success
                 await clearCart();

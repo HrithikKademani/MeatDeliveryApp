@@ -15,7 +15,7 @@ const { width } = Dimensions.get('window');
 const FEATURES = [
     { icon: '🥩', title: 'Farm Fresh', desc: 'Sourced directly from trusted farms' },
     { icon: '❄️', title: 'Cold Chained', desc: 'Temperature-controlled from farm to door' },
-    { icon: '⚡', title: 'Fast Delivery', desc: 'Delivered fresh within 2–4 hours' },
+    { icon: '⚡', title: 'Fast Delivery', desc: 'Delivered fresh within 10–20 mins' },
     { icon: '✅', title: 'Quality Assured', desc: 'Inspected and certified cuts every time' },
 ];
 
@@ -151,7 +151,7 @@ export default function HomePage() {
                     </View>
                     <View style={styles.statDivider} />
                     <View style={styles.statPill}>
-                        <Text style={styles.statPillValue}>2–4h</Text>
+                        <Text style={styles.statPillValue}>10-20m</Text>
                         <Text style={styles.statPillLabel}>Delivery</Text>
                     </View>
                     <View style={styles.statDivider} />

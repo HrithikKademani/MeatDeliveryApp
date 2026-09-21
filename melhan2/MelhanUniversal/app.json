@@ -1,66 +1,67 @@
 {
-  "expo": {
-    "name": "NBC Premium Beef",
-    "slug": "melhanuniversal",
-    "scheme": "melhanuniversal",
-    "version": "1.0.8",
-    "orientation": "portrait",
-    "userInterfaceStyle": "light",
-    "icon": "./logo.jpeg",
-    "splash": {
-      "image": "./logo.jpeg",
-      "resizeMode": "contain",
-      "backgroundColor": "#7c0a02"
-    },
-    "android": {
-      "package": "com.nadeembeefcentre.app",
-      "versionCode": 11,
-      "permissions": [
-        "INTERNET",
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
-      ],
-      "googleServicesFile": "./google-services.json",
-      "newArchEnabled": true,
-      "adaptiveIcon": {
-        "foregroundImage": "./logo.jpeg",
-        "backgroundColor": "#7c0a02"
-      }
-    },
-    "ios": {
-      "supportsTablet": true,
-      "newArchEnabled": true
-    },
-    "plugins": [
-      "expo-router",
-      [
-        "expo-notifications",
-        {
-          "icon": "./logo.jpeg",
-          "color": "#7c0a02",
-          "sounds": [
-            "./assets/sounds/ring.wav"
-          ]
-        }
-      ],
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "compileSdkVersion": 36,
-            "targetSdkVersion": 36,
-            "buildToolsVersion": "36.0.0"
-          }
-        }
-      ]
-    ],
-    "extra": {
-      "router": {
-        "origin": false
-      },
-      "eas": {
-        "projectId": "48684e5e-141f-4550-99e5-e9697283f1f0"
-      }
-    }
-  }
+    "expo":  {
+                 "name":  "NBC Premium Beef",
+                 "slug":  "melhanuniversal",
+                 "scheme":  "melhanuniversal",
+                 "version":  "1.0.17",
+                 "orientation":  "portrait",
+                 "userInterfaceStyle":  "light",
+                 "icon":  "./logo.jpeg",
+                 "splash":  {
+                                "image":  "./logo.jpeg",
+                                "resizeMode":  "contain",
+                                "backgroundColor":  "#7c0a02"
+                            },
+                 "android":  {
+                                 "package":  "com.nadeembeefcentre.app",
+                                 "versionCode":  20,
+                                 "usesCleartextTraffic":  true,
+                                 "permissions":  [
+                                                     "INTERNET",
+                                                     "ACCESS_COARSE_LOCATION",
+                                                     "ACCESS_FINE_LOCATION"
+                                                 ],
+                                 "googleServicesFile":  "./google-services.json",
+                                 "newArchEnabled":  true,
+                                 "adaptiveIcon":  {
+                                                      "foregroundImage":  "./logo.jpeg",
+                                                      "backgroundColor":  "#7c0a02"
+                                                  }
+                             },
+                 "ios":  {
+                             "supportsTablet":  true,
+                             "newArchEnabled":  true
+                         },
+                 "plugins":  [
+                                 "expo-router",
+                                 [
+                                     "expo-notifications",
+                                     {
+                                         "icon":  "./logo.jpeg",
+                                         "color":  "#7c0a02",
+                                         "sounds":  [
+                                                        "./assets/sounds/ring.wav"
+                                                    ]
+                                     }
+                                 ],
+                                 [
+                                     "expo-build-properties",
+                                     {
+                                         "android":  {
+                                                         "compileSdkVersion":  36,
+                                                         "targetSdkVersion":  36,
+                                                         "buildToolsVersion":  "36.0.0"
+                                                     }
+                                     }
+                                 ]
+                             ],
+                 "extra":  {
+                               "router":  {
+                                              "origin":  false
+                                          },
+                               "eas":  {
+                                           "projectId":  "48684e5e-141f-4550-99e5-e9697283f1f0"
+                                       }
+                           }
+             }
 }

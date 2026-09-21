@@ -73,9 +73,11 @@ export default function ProductsPage() {
             });
             setSelectedVariations(prev => ({ ...defaults, ...prev }));
 
-            if (productsList.length > 0) {
-                const uniqueCategories = [...new Set(productsList.map(p => p.category).filter(Boolean))];
-                setCategories(['All Products', ...uniqueCategories]);
+            if (!selectedCategory && !searchTerm) {
+                if (productsList.length > 0) {
+                    const uniqueCategories = [...new Set(productsList.map(p => p.category).filter(Boolean))];
+                    setCategories(['All Products', ...uniqueCategories]);
+                }
             }
         } catch (error) {
             console.error('Failed to fetch products:', error);
